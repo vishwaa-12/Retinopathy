@@ -13,12 +13,68 @@ document.addEventListener("DOMContentLoaded", () => {
     const previewImage = document.getElementById("previewImage");
     const recommendationText = document.getElementById("recommendationText");
 
+    // Modal Controls
+    window.showModal = function (title, msg, icon = "⚠️") {
+        document.getElementById("modalTitle").innerText = title;
+        document.getElementById("modalMsg").innerText = msg;
+        document.getElementById("modalIcon").innerText = icon;
+
+        const okBtn = document.getElementById("modalOkBtn");
+        const cancelBtn = document.getElementById("modalCancelBtn");
+
+        // Reset to Alert State
+        okBtn.innerText = "Okay, got it";
+        okBtn.style.background = "#00bfa5";
+        okBtn.onclick = window.closeModal;
+        cancelBtn.style.display = "none";
+
+        document.getElementById("customModal").classList.add("active");
+    };
+
+    window.showConfirm = function (title, msg, icon = "🗑️", callback) {
+        document.getElementById("modalTitle").innerText = title;
+        document.getElementById("modalMsg").innerText = msg;
+        document.getElementById("modalIcon").innerText = icon;
+
+        const okBtn = document.getElementById("modalOkBtn");
+        const cancelBtn = document.getElementById("modalCancelBtn");
+
+        // Set to Confirm State
+        okBtn.innerText = "Delete";
+        okBtn.style.background = "#ef5350";
+        okBtn.onclick = function () {
+            window.closeModal();
+            if (callback) callback();
+        };
+
+        cancelBtn.style.display = "block";
+        cancelBtn.innerText = "Cancel";
+
+        document.getElementById("customModal").classList.add("active");
+    };
+
+    window.closeModal = function () {
+        document.getElementById("customModal").classList.remove("active");
+    };
+
     // Store current analysis result globally for print preview
     window.currentAnalysisResult = null;
     window.currentPatientData = null;
 
     // Drag & Drop Handlers
-    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("click", () => {
+        // Validation BEFORE Opening File Dialog
+        const name = document.getElementById("patientName").value.trim();
+        const dob = document.getElementById("patientDob").value;
+        const mobile = document.getElementById("patientMobile").value.trim();
+        const gender = document.getElementById("patientGender").value;
+
+        if (!name || !dob || !mobile || !gender) {
+            window.showModal("Details Required", "Please fill in all the required fields (Name, DOB, Mobile, Gender) before uploading a fundus image.", "📝");
+            return;
+        }
+        fileInput.click();
+    });
 
     dropZone.addEventListener("dragover", (e) => {
         e.preventDefault();
@@ -64,19 +120,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (mobile.length === 10) {
                 if (mobileRegex.test(mobile)) {
-                    // Check Backend
-                    fetch(`/check_mobile/${mobile}`)
-                        .then(res => res.json())
-                        .then(data => {
-                            if (data.exists) {
-                                mobileInput.style.borderColor = "#ef5350";
-                                mobileErrorMsg.textContent = "Invalid Mobile Number: Patient already exists.";
-                                mobileErrorMsg.style.display = "block";
-                                // Disable upload
-                                dropZone.style.pointerEvents = "none";
-                                dropZone.style.opacity = "0.5";
-                            }
-                        });
+                    // Valid format
+                    mobileInput.style.borderColor = "#00bfa5"; // Show Green for valid
                 } else {
                     mobileErrorMsg.textContent = "Invalid Format: Must be 10 digits.";
                     mobileErrorMsg.style.display = "block";
@@ -119,34 +164,29 @@ document.addEventListener("DOMContentLoaded", () => {
         const age = document.getElementById("patientAge").value.trim();
         const mobile = document.getElementById("patientMobile").value.trim();
         const gender = document.getElementById("patientGender").value;
-        const diabetesDuration = document.getElementById("diabetesDuration").value.trim();
 
         if (!name || !dob || !age || !mobile || !gender) {
-            alert(
-                "Please enter all patient details (Name, DOB, Gender, Mobile) before uploading."
-            );
+            window.showModal("Incomplete Details", "Please enter all patient details (Name, DOB, Gender, Mobile) before uploading.", "⚠️");
             fileInput.value = ""; // Reset file input
             return;
         }
 
         // Validate Age (sanity check)
         if (parseInt(age) < 0 || parseInt(age) > 120) {
-            alert("Calculated age seems invalid. Check Date of Birth.");
+            window.showModal("Invalid Age", "Calculated age seems invalid (0-120). Please check the Date of Birth.", "📅");
             return;
         }
 
         // Validate Mobile (Exactly 10 numeric digits)
         const mobileRegex = /^[0-9]{10}$/;
         if (!mobileRegex.test(mobile)) {
-            alert(
-                "Mobile number must correspond to Indian Standard (Exactly 10 numeric digits, no characters)."
-            );
+            window.showModal("Invalid Mobile", "Mobile number must be exactly 10 digits.", "📱");
             fileInput.value = "";
             return;
         }
 
         if (!file.type.startsWith("image/")) {
-            alert("Please upload an image file.");
+            window.showModal("Invalid File", "Please upload a valid image file (JPG, PNG).", "🖼️");
             return;
         }
 
@@ -162,7 +202,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 age: age,
                 mobile: mobile,
                 gender: gender,
-                diabetesDuration: diabetesDuration,
                 imageSrc: e.target.result,
             };
         };
@@ -183,7 +222,7 @@ document.addEventListener("DOMContentLoaded", () => {
         formData.append("age", age);
         formData.append("mobile", mobile);
         formData.append("gender", gender);
-        formData.append("diabetes_duration", diabetesDuration);
+
         // Email removed from form data
 
         fetch("/analyze", {
@@ -719,7 +758,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("patientMobile").value = "";
         // Gender and diabetes duration reset
         document.getElementById("patientGender").value = "";
-        document.getElementById("diabetesDuration").value = "";
+
         fileInput.value = "";
         document.getElementById("previewImage").src = "";
 
@@ -767,13 +806,22 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("dashboardSection")?.classList.add("hidden");
 
         historySection.classList.remove("hidden");
-        historySection.innerHTML = `
-            <div style="text-align:center; padding:20px;">
-                <div class="loader-ring"></div>
-                <p style="margin-top:15px; color:#666;">Loading patient records...</p>
-            </div>
-        `;
-        window.scrollTo(0, 0);
+
+        // Soft Loading vs Hard Loading
+        const tbody = document.getElementById("historyTableBody");
+        if (tbody) {
+            // If table exists, just dim it to indicate loading, keeping Search Bar alive
+            tbody.style.opacity = "0.4";
+        } else {
+            // Initial load - Full spinner
+            historySection.innerHTML = `
+                <div style="text-align:center; padding:20px;">
+                    <div class="loader-ring"></div>
+                    <p style="margin-top:15px; color:#666;">Loading patient records...</p>
+                </div>
+            `;
+            window.scrollTo(0, 0);
+        }
 
         // Fetch Data with pagination and Search
         fetch(`/history?page=${page}&limit=50&search=${encodeURIComponent(query)}`)
@@ -968,11 +1016,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
             deleteBtn.addEventListener("click", () => {
                 const ids = Array.from(document.querySelectorAll(".history-checkbox:checked")).map(cb => cb.dataset.id);
-                if (confirm(`Delete ${ids.length} items?`)) {
+                window.showConfirm("Delete Records", `Are you sure you want to delete ${ids.length} selected items?`, "📦", function () {
                     Promise.all(ids.map(id => fetch(`/delete_diagnosis/${id}`, { method: 'DELETE' }))).then(() => {
                         window.loadHistory(1, searchInput ? searchInput.value : "");
                     });
-                }
+                });
             });
         }
 
@@ -1013,14 +1061,14 @@ window.printHistoryRecord = function (id) {
 };
 
 window.deleteRecord = function (id) {
-    if (confirm("Delete this record?")) {
+    window.showConfirm("Delete Record", "Are you sure you want to delete this diagnosis record?", "🗑️", function () {
         fetch(`/delete_diagnosis/${id}`, { method: 'DELETE' }).then(r => r.json()).then(d => {
             if (d.success) {
                 const searchVal = document.getElementById('recordSearch')?.value || "";
                 window.loadHistory(1, searchVal);
             }
         });
-    }
+    });
 }
 
 // Add print-specific CSS

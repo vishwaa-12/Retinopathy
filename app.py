@@ -78,7 +78,6 @@ def analyze():
             'dob': request.form.get('dob'),
             'mobile': request.form.get('mobile'),
             'gender': request.form.get('gender'),
-            'diabetes_duration': request.form.get('diabetes_duration'),
         }
         
         # Check if file was uploaded
@@ -149,12 +148,11 @@ def analyze():
                 'patient_mobile': patient_data['mobile']
             }
             
-            # Check if patient exists, create if not
-            existing_patient = Patient.find_by_mobile(patient_data['mobile'])
-            if existing_patient:
-                patient_id = existing_patient['patient_id']
-            else:
-                patient_id = Patient.create(patient_data)
+            # Create or Update Patient (Safe Match by Mobile + Match + DOB)
+            patient_id = Patient.create_or_update(patient_data)
+            
+            # Archive previous diagnoses to keep only the latest one active (Update over previous)
+            Diagnosis.archive_all_for_patient(patient_id)
             
             # Save diagnosis to database
             file.seek(0)  # Reset file pointer

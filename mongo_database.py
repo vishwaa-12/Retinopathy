@@ -41,24 +41,49 @@ def create_indexes():
 class Patient:
     """Patient document structure"""
     @staticmethod
-    def create(patient_data):
-        """Create a new patient"""
-        patient_id = f"PID-{uuid.uuid4().hex[:8].upper()}"
+    @staticmethod
+    def create_or_update(patient_data):
+        """Create new or update existing patient based on uniqueness criteria"""
         
-        patient_doc = {
-            'patient_id': patient_id,
-            'name': patient_data.get('name', 'Unknown'),
-            'age': int(patient_data.get('age', 0)) if str(patient_data.get('age', '0')).isdigit() else 0,
-            'dob': patient_data.get('dob', ''),
+        # Check if patient exists (Name + DOB + Mobile matches)
+        # Using Regex for case-insensitive Name match
+        query = {
             'mobile': patient_data.get('mobile', ''),
-            'gender': patient_data.get('gender', ''),
-            'diabetes_duration': int(patient_data.get('diabetes_duration', 0)) if str(patient_data.get('diabetes_duration', '0')).isdigit() else 0,
-            'created_at': datetime.utcnow(),
-            'updated_at': datetime.utcnow()
+            'dob': patient_data.get('dob', ''),
+            'name': {'$regex': f"^{patient_data.get('name')}$", '$options': 'i'}
         }
         
-        result = mongo.db.patients.insert_one(patient_doc)
-        return patient_id
+        existing = mongo.db.patients.find_one(query)
+        
+        if existing:
+            # Found! Update Age and Timestamp, keep same ID
+            patient_id = existing['patient_id']
+            mongo.db.patients.update_one(
+                {'_id': existing['_id']},
+                {'$set': {
+                    'age': int(patient_data.get('age', 0)) if str(patient_data.get('age', '0')).isdigit() else existing.get('age', 0),
+                    'gender': patient_data.get('gender', existing.get('gender')),
+                    'updated_at': datetime.utcnow()
+                }}
+            )
+            return patient_id
+        else:
+            # Not found, Create New
+            patient_id = f"PID-{uuid.uuid4().hex[:8].upper()}"
+            
+            patient_doc = {
+                'patient_id': patient_id,
+                'name': patient_data.get('name', 'Unknown'),
+                'age': int(patient_data.get('age', 0)) if str(patient_data.get('age', '0')).isdigit() else 0,
+                'dob': patient_data.get('dob', ''),
+                'mobile': patient_data.get('mobile', ''),
+                'gender': patient_data.get('gender', ''),
+                'created_at': datetime.utcnow(),
+                'updated_at': datetime.utcnow()
+            }
+            
+            mongo.db.patients.insert_one(patient_doc)
+            return patient_id
 
     @staticmethod
     def find_by_mobile(mobile):
@@ -177,6 +202,14 @@ class Diagnosis:
             return Diagnosis.to_dict(doc)
         except:
             return None
+
+    @staticmethod
+    def archive_all_for_patient(patient_id):
+        """Soft delete all active diagnoses for a specific patient"""
+        mongo.db.diagnoses.update_many(
+            {'patient_id': patient_id, 'active': True},
+            {'$set': {'active': False}}
+        )
 
     @staticmethod
     def archive(diagnosis_id):
