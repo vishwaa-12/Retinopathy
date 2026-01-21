@@ -19,11 +19,9 @@
 
   <script>
     // CLIENT-SIDE SESSION GUARD
+    // CLIENT-SIDE SESSION GUARD
     if (!sessionStorage.getItem("session_active")) {
-      // Automatically set session for demo purposes if missing
-      // In production, this would redirect to login
-      sessionStorage.setItem("session_active", "true");
-      // window.location.href = "/logout";
+      window.location.href = "/login";
     }
   </script>
 </head>
@@ -32,8 +30,7 @@
   <!-- Navigation -->
   <nav class="navbar">
     <div class="logo">
-      <span class="logo-icon">👁️</span>
-      RetinaAI <span class="badge">PRO</span>
+      RetinaAI
     </div>
     <div class="nav-links">
       <a href="#" class="active">Diagnosis</a>
@@ -42,7 +39,7 @@
 
     <div class="user-profile" style="display: flex; align-items: center; gap: 10px">
       <div style="text-align: right">
-        <div style="font-weight: 600; font-size: 0.9rem">Dr. User</div>
+        <div style="font-weight: 600; font-size: 0.9rem">RetinaAI center</div>
         <a href="/logout" style="font-size: 0.8rem; color: #ef5350; text-decoration: none">Logout</a>
       </div>
       <div class="avatar" title="Doctor">
@@ -78,7 +75,7 @@
           <div style="grid-column: span 2">
             <label style="display: block; margin-bottom: 8px; font-weight: 500">Full Name <span
                 class="required-star">*</span></label>
-            <input type="text" id="patientName" placeholder="e.g. John Smith" required style="
+            <input type="text" id="patientName" required style="
                     width: 100%;
                     padding: 12px;
                     border: 1px solid #ddd;
@@ -101,7 +98,7 @@
 
           <div>
             <label style="display: block; margin-bottom: 8px; font-weight: 500">Age</label>
-            <input type="number" id="patientAge" placeholder="Auto" readonly style="
+            <input type="number" id="patientAge" readonly style="
                     width: 100%;
                     padding: 12px;
                     border: 1px solid #ddd;
@@ -114,8 +111,7 @@
           <div>
             <label style="display: block; margin-bottom: 8px; font-weight: 500">Mobile Number <span
                 class="required-star">*</span></label>
-            <input type="tel" id="patientMobile" placeholder="9876543210" pattern="[0-9]{10}" maxlength="10" required
-              style="
+            <input type="tel" id="patientMobile" pattern="[0-9]{10}" maxlength="10" required style="
                     width: 100%;
                     padding: 12px;
                     border: 1px solid #ddd;
@@ -157,8 +153,8 @@
 
       <div class="info-badges">
         <div class="badge-item">🔒 Secure HIPA Compliant</div>
-        <div class="badge-item">⚡ VGG16 Powered</div>
-        <div class="badge-item">🎯 98% Accuracy</div>
+        <div class="badge-item">⚡ XGBoost Powered</div>
+        <div class="badge-item">🎯 96% Accuracy</div>
       </div>
     </section>
 
@@ -168,9 +164,9 @@
       <div class="loading-steps">
         <div class="step active" id="step1">Image Preprocessing...</div>
         <div class="step" id="step2">
-          GAN Augmentation (Class Balancing)...
+          Color & Texture Analysis...
         </div>
-        <div class="step" id="step3">Feature Extraction (VGG16)...</div>
+        <div class="step" id="step3">Hybrid Feature Extraction...</div>
         <div class="step" id="step4">Vector Generation...</div>
         <div class="step" id="step5">XGBoost Classification...</div>
       </div>

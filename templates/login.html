@@ -70,13 +70,13 @@
         <!-- LOGIN FORM -->
         <div class="auth-card" id="loginCard">
             <h2 style="text-align:center; color:#0288d1; margin-bottom:30px;">
-                <i class="fa fa-hospital-user"></i> Medical Center Login
+                <i class="fa fa-hospital-user"></i> RetinaAI Center Login
             </h2>
 
             <form id="loginForm">
                 <div class="form-group">
                     <label>Center ID</label>
-                    <input type="text" id="loginId" required placeholder="Enter Center ID (e.g. DRD_Center)"
+                    <input type="text" id="loginId" required placeholder="Enter Center ID"
                         style="text-align:center; letter-spacing:1px; font-weight:600;">
                 </div>
 
@@ -91,7 +91,28 @@
         </div>
     </div>
 
+    <!-- Custom Alert Modal -->
+    <div class="modal-overlay" id="customModal">
+        <div class="custom-modal">
+            <div class="modal-icon" id="modalIcon">⚠️</div>
+            <div class="modal-title" id="modalTitle">Notice</div>
+            <div class="modal-msg" id="modalMsg">Message goes here.</div>
+            <button class="modal-btn" onclick="closeModal()">Okay, got it</button>
+        </div>
+    </div>
+
     <script>
+        // Modal Logic
+        function showModal(title, msg, icon = '⚠️') {
+            document.getElementById('modalTitle').innerText = title;
+            document.getElementById('modalMsg').innerText = msg;
+            document.getElementById('modalIcon').innerText = icon;
+            document.getElementById('customModal').classList.add('active');
+        }
+        function closeModal() {
+            document.getElementById('customModal').classList.remove('active');
+        }
+
         // LOGIN LOGIC
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -110,10 +131,10 @@
                     sessionStorage.setItem('session_active', 'true');
                     window.location.href = '/';
                 } else {
-                    alert(data.error);
+                    showModal('Access Denied', data.error, '🔒');
                 }
             } catch (err) {
-                alert('Login failed. Check connection.');
+                showModal('Connection Error', 'Failed to connect to server.', '🔌');
             }
         });
     </script>

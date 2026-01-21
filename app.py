@@ -65,6 +65,28 @@ def login():
 def logout():
     return render_template('login.html')
 
+@app.route('/check_mobile_conflict', methods=['POST'])
+def check_mobile_conflict():
+    data = request.get_json()
+    mobile = data.get('mobile')
+    current_name = data.get('name', '').strip()
+    
+    if not mobile:
+        return jsonify({'error': 'Mobile required'}), 400
+        
+    existing = Patient.find_by_mobile(mobile)
+    if existing:
+        existing_name = existing.get('name', '').strip()
+        # Case insensitive compare: if names differ significantly
+        if existing_name.lower() != current_name.lower() and current_name:
+            return jsonify({
+                'conflict': True,
+                'existing_name': existing_name,
+                'message': f"Mobile number {mobile} is already registered to '{existing_name}'."
+            })
+            
+    return jsonify({'conflict': False})
+
 @app.route('/analyze', methods=['POST'])
 def analyze():
     try:

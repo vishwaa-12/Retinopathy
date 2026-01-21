@@ -49,6 +49,14 @@ body {
     line-height: 1.6;
 }
 
+/* Ensure Placeholders are visible */
+input::placeholder {
+    color: #9ca3af !important;
+    opacity: 1;
+}
+::-webkit-input-placeholder { color: #9ca3af !important; }
+:-ms-input-placeholder { color: #9ca3af !important; }
+
 /* --- NAVBAR --- */
 .navbar {
     background: rgba(255, 255, 255, 0.95);

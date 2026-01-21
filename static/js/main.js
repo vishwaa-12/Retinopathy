@@ -128,6 +128,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
         });
+
+        // Check for Name Conflict on Blur
+        mobileInput.addEventListener("blur", () => {
+            const mobile = mobileInput.value.trim();
+            const name = document.getElementById("patientName").value.trim();
+
+            if (mobile.length === 10 && name) {
+                fetch('/check_mobile_conflict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mobile: mobile, name: name })
+                })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.conflict) {
+                            window.showModal("Duplicate Mobile", data.message, "⚠️");
+                            mobileInput.value = ""; // Clear invalid input
+                            mobileInput.style.borderColor = "#ef5350";
+                        }
+                    });
+            }
+        });
     }
 
     // Calculate Age from DOB
@@ -522,11 +544,44 @@ document.addEventListener("DOMContentLoaded", () => {
         else if (severity === 4 || severity === 3) diagnosisColor = "#d32f2f";
         else diagnosisColor = "#fb8c00";
 
-        // Get recommendation text
-        const recommendationElement = document.getElementById("recommendationText");
-        let printRecommendation = recommendationElement
-            ? recommendationElement.innerHTML
-            : "";
+        // Get recommendation text based on severity
+        const recs = [
+            `<strong>✅ Low Risk (No Apparent DR)</strong><br>
+            <ul style='text-align:left; margin-top:10px; padding-left:20px;'>
+                <li>Maintain annual comprehensive eye examinations.</li>
+                <li>Continue strict control of blood glucose (HbA1c < 7%) and blood pressure.</li>
+                <li>Monitor lipid profile regularly.</li>
+            </ul>`,
+
+            `<strong>⚠️ Mild Non-Proliferative DR</strong><br>
+            <ul style='text-align:left; margin-top:10px; padding-left:20px;'>
+                <li>Schedule follow-up appointment in 6-12 months.</li>
+                <li>Optimize glycemic control to delay progression.</li>
+                <li>Manage blood pressure and cholesterol levels aggressively.</li>
+            </ul>`,
+
+            `<strong>👨⚕️ Moderate Non-Proliferative DR</strong><br>
+            <ul style='text-align:left; margin-top:10px; padding-left:20px;'>
+                <li><strong>Referral Required:</strong> Consult ophthalmologist within 3-6 months.</li>
+                <li>Consider Fluorescein Angiography to assess retinal ischemia.</li>
+                <li>monitor for signs of Macular Edema.</li>
+            </ul>`,
+
+            `<strong>🚨 Severe Non-Proliferative DR</strong><br>
+            <ul style='text-align:left; margin-top:10px; padding-left:20px;'>
+                <li><strong>Urgent Referral:</strong> Consult retina specialist within 2-4 weeks.</li>
+                <li>High risk of progression to Proliferative DR. Closely monitor vision changes.</li>
+                <li>Pan-retinal photocoagulation (PRP) laser therapy may be indicated.</li>
+            </ul>`,
+
+            `<strong>🚑 Proliferative DR (High Risk)</strong><br>
+            <ul style='text-align:left; margin-top:10px; padding-left:20px;'>
+                <li><strong>Immediate Intervention Required:</strong> High risk of severe vision loss.</li>
+                <li>Treatments typically include Anti-VEGF injections or Vitrectomy.</li>
+                <li>Avoid strenuous physical activity that increases blood pressure until treated.</li>
+            </ul>`,
+        ];
+        let printRecommendation = recs[severity] || "Consult a specialist.";
 
         // Get the preview image src
         const imageSrc = window.currentPatientData?.imageSrc || "";
@@ -575,7 +630,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 <h3 style="color: #2c3e50; background: #f5f5f5; padding: 6px 10px; border-left: 3px solid #2980b9; font-size: 13px; margin: 0 0 10px 0; font-weight: 500;">
                     PATIENT INFORMATION
                 </h3>
-                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px;">
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 8px;">
+                    <div>
+                        <p style="margin: 2px 0; color: #666; font-size: 11px;"><strong>Patient ID:</strong></p>
+                        <p style="margin: 2px 0; font-size: 13px;">${window.currentPatientData.id || "N/A"}</p>
+                    </div>
                     <div>
                         <p style="margin: 2px 0; color: #666; font-size: 11px;"><strong>Name:</strong></p>
                         <p style="margin: 2px 0; font-size: 13px; font-weight: 600;">${window.currentPatientData.name
@@ -755,12 +814,17 @@ document.addEventListener("DOMContentLoaded", () => {
         // Clear Form
         document.getElementById("patientName").value = "";
         document.getElementById("patientAge").value = "";
+        document.getElementById("patientDob").value = ""; // Clear DOB
         document.getElementById("patientMobile").value = "";
         // Gender and diabetes duration reset
         document.getElementById("patientGender").value = "";
 
         fileInput.value = "";
         document.getElementById("previewImage").src = "";
+
+        // Reset Global Data
+        window.currentPatientData = null;
+        window.currentAnalysisResult = null;
 
         // UI Reset
         if (historySection) historySection.classList.add("hidden");
@@ -915,6 +979,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             <th style="padding:12px; border-bottom:2px solid #eee;">ID / Name</th>
                             <th style="padding:12px; border-bottom:2px solid #eee;">DOB</th>
                             <th style="padding:12px; border-bottom:2px solid #eee;">Age</th>
+                            <th style="padding:12px; border-bottom:2px solid #eee;">Gender</th>
                             <th style="padding:12px; border-bottom:2px solid #eee;">Diagnosis</th>
                             <th style="padding:12px; border-bottom:2px solid #eee;">Risk</th>
                             <th style="padding:12px; border-bottom:2px solid #eee;">Actions</th>
@@ -938,6 +1003,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const pAge = item.patient ? item.patient.age : "N/A";
                 const pDob = item.patient && item.patient.dob ? item.patient.dob : "-";
                 const pId = item.patient_id || "N/A";
+                const pGender = item.patient ? item.patient.gender : "-";
 
                 html += `
                 <tr style="border-bottom:1px solid #eee;">
@@ -949,6 +1015,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     </td>
                     <td style="padding:12px; color:#666;">${pDob}</td>
                     <td style="padding:12px; color:#666;">${pAge}</td>
+                    <td style="padding:12px; color:#666;">${pGender}</td>
                     <td style="padding:12px;">
                         <span style="background:${badgeColor}20; color:${badgeColor}; padding:4px 10px; border-radius:15px; font-size:12px; font-weight:600;">${severityClass}</span>
                     </td>
@@ -1043,6 +1110,7 @@ window.printHistoryRecord = function (id) {
     fetch(`/diagnosis/${id}`).then(r => r.json()).then(d => {
         if (d.error) return alert(d.error);
         window.currentPatientData = {
+            id: d.patient_id, // Added Patient ID
             name: d.patient.name,
             age: d.patient.age,
             dob: d.patient.dob || "",
